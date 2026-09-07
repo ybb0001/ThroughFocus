@@ -41,7 +41,7 @@ unsigned int Item_Select = 0;
 int mode = 1, TF_step = 41, Field_Cnt = 38, center_Field = 0, center_Max_Step = 0, pHV_Mode=0;
 int startCode = 0, Skip_Data = 0, Line_pair=90, Module_No=0;
 int PD_Spec[10][3] = { 0 }, PS_Spec[10][3] = { 0 }, OK_Range_Spec = 4, current_Step = 0, HVD_Spec[10] = { 0 };
-int Center_H = 0, Center_V = 0, Dia_H3 = 0, Dia_V3 = 0, LR_H3 = 0, LR_V3 = 0, Dia_H5 = 0, Dia_V5 = 0;
+int sfr_Oft = 0, Center_H = 0, Center_V = 0, Dia_H3 = 0, Dia_V3 = 0, LR_H3 = 0, LR_V3 = 0, Dia_H5 = 0, Dia_V5 = 0, Cross_H5 = 0, Cross_V5 = 0;
 int Dia_H6 = 0, Dia_V6 = 0, Dia_H7 = 0, Dia_V7 = 0, Dia_H8 = 0, Dia_V8 = 0, Dia_H9 = 0, Dia_V9 = 0;
 float umPerCode = 0;
 string skip_Words[5] = { "" };
@@ -73,8 +73,8 @@ typedef struct {
 	string fuseID = "0000000000000000000000000000000";
 	string time = "0000000000000000000000000000000";
 	int step = -1, code = 0;
-	float sfr[65];
-	float sfr_AVG[65];
+	double sfr[64] = { 0 };
+	double sfr_AVG[64] = { 0 };
 }TD;
 
 TD TF_Data[65];
@@ -355,7 +355,11 @@ int TF_Data_Check(int mode) {
 float find_Spec(int i) {
 
 	int f = Field_Data[i].Field / 10;
-	if (f > 10) f = f / 10;
+	int pos = Field_Data[i].Field % 10;
+	if (f > 10) {
+		f = f / 10;
+		pos = Field_Data[i].Field % 100;
+	}
 	int hv = Field_Data[i].Field % 2;
 	float spec = 0.9;
 	switch (f) {
@@ -378,9 +382,16 @@ float find_Spec(int i) {
 		break;
 
 	case 5:
-		if (hv == 1)
-			spec = Dia_H5 / 100.0;
-		else spec = Dia_V5 / 100.0;
+		if ((pos % 4) == 1 || (pos % 4) == 2) {
+			if (hv == 1)
+				spec = Cross_H5 / 100.0;
+			else spec = Cross_V5 / 100.0;
+		}
+		else {
+			if (hv == 1)
+				spec = Dia_H5 / 100.0;
+			else spec = Dia_V5 / 100.0;
+		}
 		break;
 
 	case 6:
@@ -2012,6 +2023,8 @@ ThroughFocus::ThroughFocus(QWidget *parent) :
 	LR_V3 = GetPrivateProfileInt(_T("TF_Setting"), TEXT("3F_LR_V"), 0, TEXT(".\\Setting\\Setting.ini"));
 	Dia_H5 = GetPrivateProfileInt(_T("TF_Setting"), TEXT("5F_Dia_H"), 0, TEXT(".\\Setting\\Setting.ini"));
 	Dia_V5 = GetPrivateProfileInt(_T("TF_Setting"), TEXT("5F_Dia_V"), 0, TEXT(".\\Setting\\Setting.ini"));
+	Cross_H5 = GetPrivateProfileInt(_T("TF_Setting"), TEXT("5F_Cross_H"), 0, TEXT(".\\Setting\\Setting.ini"));
+	Cross_V5 = GetPrivateProfileInt(_T("TF_Setting"), TEXT("5F_Cross_V"), 0, TEXT(".\\Setting\\Setting.ini"));
 	Dia_H6 = GetPrivateProfileInt(_T("TF_Setting"), TEXT("6F_Dia_H"), 0, TEXT(".\\Setting\\Setting.ini"));
 	Dia_V6 = GetPrivateProfileInt(_T("TF_Setting"), TEXT("6F_Dia_V"), 0, TEXT(".\\Setting\\Setting.ini"));
 	Dia_H7 = GetPrivateProfileInt(_T("TF_Setting"), TEXT("7F_Dia_H"), 0, TEXT(".\\Setting\\Setting.ini"));
@@ -2021,6 +2034,7 @@ ThroughFocus::ThroughFocus(QWidget *parent) :
 	Dia_H9 = GetPrivateProfileInt(_T("TF_Setting"), TEXT("9F_Dia_H"), 0, TEXT(".\\Setting\\Setting.ini"));
 	Dia_V9 = GetPrivateProfileInt(_T("TF_Setting"), TEXT("9F_Dia_V"), 0, TEXT(".\\Setting\\Setting.ini"));
 	Line_pair= GetPrivateProfileInt(_T("TF_Setting"), TEXT("Line_pair"), 0, TEXT(".\\Setting\\Setting.ini"));
+	sfr_Oft = GetPrivateProfileInt(_T("TF_Setting"), TEXT("SFR_OFFSET"), 3, TEXT(".\\Setting\\Setting.ini"));
 
 	TF_step = GetPrivateProfileInt(_T("TF_Setting"), TEXT("TF_step"), 0, TEXT(".\\Setting\\Setting.ini"));
 
@@ -2924,3 +2938,150 @@ void ThroughFocus::on_pushButton_MTF_csv_clicked()
 	}
 
 }
+
+void ThroughFocus::on_pushButton_Cpk_clicked() {
+
+	vector<TD> SFR_DB;
+	ifstream in(TF_Data_Path);
+
+	if (!in.is_open())
+	{
+		QString strDisplay = "File open Failed\n";
+		ui->log->insertPlainText(strDisplay);
+		return;
+	}
+	fout.open("SFR_Cpk.txt", ios::app);
+	while (getline(in, src))
+	{
+		int x = 0, strS = 0, len = src.length();
+		if (len < 180) continue;
+		if(src[0] != '2'|| src[1] != '0') continue;
+		while (x < len&&src[x] != '	') { x++; }
+		TD data;
+		data.time = src.substr(strS,x- strS);
+		x++; strS = x;
+		while (x < len&&src[x] != '	') { x++; }
+		x++; strS = x;
+		while (x < len&&src[x] != '	') { x++; }
+		data.fuseID = src.substr(strS, x - strS);
+		int sfrcnt = 0;
+
+		while (x < len - 2 && (src[x] != '0' || src[x + 1] != '.')) { x++; }
+		strS = x; x++;
+
+		while(sfrcnt<Field_Cnt-1&& x < len - 2){
+			while (x < len - 2 && (src[x] != '0' || src[x + 1] != '.')) { x++; }
+			string sfr = src.substr(strS, x - strS-1);
+			float val = atof(sfr.c_str());
+			data.sfr[sfrcnt++] = val;
+			strS = x; x++;
+		}
+
+		while (x < len&&src[x] != '	') { x++; }
+		string sfr = src.substr(strS, x - strS);
+		float val = atof(sfr.c_str());
+		data.sfr[sfrcnt++] = val;
+		x++; strS = x;
+		while (x < len&&src[x] != '	') { x++; }
+		sfr = src.substr(strS, x - strS);
+		data.code= atoi(sfr.c_str());
+		SFR_DB.push_back(data);
+	}
+
+	in.close();
+
+	vector<TD> SFR_AVG;
+
+	for (int i = 0; i < SFR_DB.size(); i++) {	
+		int x = i, cnt = 0;
+		while (x < SFR_DB.size()) {		
+			if (!strcmp(SFR_DB[i].fuseID.c_str(), SFR_DB[x].fuseID.c_str())) {
+				for (int k = 0; k < Field_Cnt; k++) {
+					double a = SFR_DB[i].sfr_AVG[k];
+					SFR_DB[i].sfr_AVG[k] += SFR_DB[x].sfr[k];
+					double b = SFR_DB[i].sfr_AVG[k];
+
+				}
+				x++;
+				cnt++;
+			}
+			else {
+				for (int k = 0; k < Field_Cnt; k++) {
+					SFR_DB[i].sfr_AVG[k] /= cnt;
+				}
+				SFR_AVG.push_back(SFR_DB[i]);
+				i = x-1;
+				break;
+			}
+		}
+		if (x == SFR_DB.size()) {
+			for (int k = 0; k < Field_Cnt; k++) {
+				SFR_DB[i].sfr_AVG[k] /= cnt;
+			}
+			SFR_AVG.push_back(SFR_DB[i]);
+			break;
+		}
+	}
+	fout << "FirstID_time\tLastID_time\t";
+
+	for (int k = 0; k < Field_Cnt; k++) {
+		fout << "SFR_AVG_" << k + 1 << "	" << "Cpk_" << k + 1 << "	";
+	}
+	fout << "NG_Cnt\tTotal_Cnt\tNG_Ratio\t";
+
+
+	for (int k = 30; k < Field_Cnt; k++) {
+		fout << "low_Std_" << k + 1 << "	";
+	}
+	fout << "Total_Result";
+
+	fout << endl;
+
+	fout << SFR_DB[0].time << "	" << SFR_DB[SFR_DB.size()-1].time << "	";
+
+	float Field_AVG[65] = { 0 }, Field_min[65] = { 0 };
+	for (int k = 0; k < Field_Cnt; k++) {
+		Field_min[k] = 10000;
+		float spec = find_Spec(k);
+		float spec_oft = sfr_Oft/100.0f;
+
+		CpkCalculator calcCPK;
+		for (int i = 0; i < SFR_AVG.size(); i++) {
+			calcCPK.data.push_back(SFR_AVG[i].sfr_AVG[k]);
+			if (SFR_AVG[i].sfr_AVG[k] < spec- spec_oft)
+				SFR_AVG[i].step = 1;
+			if (SFR_AVG[i].sfr_AVG[k] < Field_min[k])Field_min[k] = SFR_AVG[i].sfr_AVG[k];
+		}
+		calcCPK.calculateStats();
+		float Cpk = calcCPK.calculateCpk(0xFFFFFFFF, spec);
+		Field_AVG[k] = calcCPK.mean;
+		fout << Field_AVG[k] << "	" << Cpk << "	";
+	}
+	int NG_cnt = 0;
+	for (int i = 0; i < SFR_AVG.size(); i++) {
+		if (SFR_AVG[i].step == 1)NG_cnt++;
+	}
+	float NG_ratio = (float)NG_cnt / SFR_AVG.size();
+	fout << NG_cnt<<"	" << SFR_AVG.size() << "	" << NG_ratio << "	";
+
+	float Field_low[65] = { 0 };
+	int Field_low_ret = 0;
+	for (int k = 0; k < Field_Cnt; k++) {
+		float spec = find_Spec(k);
+		Field_low[k] = Field_AVG[k] / spec - 1 + Field_min[k] / spec - 1;
+		if (k >= 30) {
+			if (Field_low[k] < 0)Field_low_ret = 1;
+			fout << Field_low[k] << "	";
+		}
+	}
+	if (Field_low_ret = 1 || NG_ratio>0.05)fout << "NG";
+	else fout << "OK";
+
+	fout << endl;
+	fout.close();
+
+	QString strDisplay = "SFR Cpk Calc Done.\n";
+	ui->result->insertPlainText(strDisplay);
+}
+
+

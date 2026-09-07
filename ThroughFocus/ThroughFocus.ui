@@ -66,7 +66,7 @@
     <property name="geometry">
      <rect>
       <x>500</x>
-      <y>270</y>
+      <y>240</y>
       <width>75</width>
       <height>25</height>
      </rect>
@@ -283,7 +283,7 @@ ScanTest</string>
     <property name="geometry">
      <rect>
       <x>500</x>
-      <y>245</y>
+      <y>215</y>
       <width>75</width>
       <height>25</height>
      </rect>
@@ -360,6 +360,19 @@ ScanTest</string>
      <bool>true</bool>
     </property>
    </widget>
+   <widget class="QPushButton" name="pushButton_Cpk">
+    <property name="geometry">
+     <rect>
+      <x>500</x>
+      <y>285</y>
+      <width>75</width>
+      <height>25</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>SFR_Cpk</string>
+    </property>
+   </widget>
    <zorder>groupBox</zorder>
    <zorder>label</zorder>
    <zorder>pushButton_Save</zorder>
@@ -382,6 +395,7 @@ ScanTest</string>
    <zorder>move_Center</zorder>
    <zorder>pushButton_MTF_csv</zorder>
    <zorder>AA_SFR</zorder>
+   <zorder>pushButton_Cpk</zorder>
   </widget>
   <widget class="QToolBar" name="mainToolBar">
    <property name="geometry">

@@ -52,6 +52,7 @@ public:
     QCheckBox *move_Center;
     QPushButton *pushButton_MTF_csv;
     QCheckBox *AA_SFR;
+    QPushButton *pushButton_Cpk;
     QToolBar *mainToolBar;
     QStatusBar *statusBar;
     QLabel *label_9;
@@ -74,7 +75,7 @@ public:
         label->setGeometry(QRect(10, 5, 231, 16));
         pushButton_Save = new QPushButton(centralWidget);
         pushButton_Save->setObjectName(QStringLiteral("pushButton_Save"));
-        pushButton_Save->setGeometry(QRect(500, 270, 75, 25));
+        pushButton_Save->setGeometry(QRect(500, 240, 75, 25));
         label_7 = new QLabel(centralWidget);
         label_7->setObjectName(QStringLiteral("label_7"));
         label_7->setGeometry(QRect(10, 320, 231, 16));
@@ -124,7 +125,7 @@ public:
         pushButton_Test_All->setCheckable(false);
         pushButton_Diagram = new QPushButton(centralWidget);
         pushButton_Diagram->setObjectName(QStringLiteral("pushButton_Diagram"));
-        pushButton_Diagram->setGeometry(QRect(500, 245, 75, 25));
+        pushButton_Diagram->setGeometry(QRect(500, 215, 75, 25));
         curve_fit = new QCheckBox(centralWidget);
         curve_fit->setObjectName(QStringLiteral("curve_fit"));
         curve_fit->setGeometry(QRect(430, 300, 71, 16));
@@ -141,6 +142,9 @@ public:
         AA_SFR->setObjectName(QStringLiteral("AA_SFR"));
         AA_SFR->setGeometry(QRect(430, 240, 71, 16));
         AA_SFR->setChecked(true);
+        pushButton_Cpk = new QPushButton(centralWidget);
+        pushButton_Cpk->setObjectName(QStringLiteral("pushButton_Cpk"));
+        pushButton_Cpk->setGeometry(QRect(500, 285, 75, 25));
         groupBox->raise();
         label->raise();
         pushButton_Save->raise();
@@ -163,6 +167,7 @@ public:
         move_Center->raise();
         pushButton_MTF_csv->raise();
         AA_SFR->raise();
+        pushButton_Cpk->raise();
         mainToolBar = new QToolBar(mQWidget);
         mainToolBar->setObjectName(QStringLiteral("mainToolBar"));
         mainToolBar->setGeometry(QRect(0, 0, 4, 12));
@@ -212,6 +217,7 @@ public:
         move_Center->setText(QApplication::translate("mQWidget", "M_Center", Q_NULLPTR));
         pushButton_MTF_csv->setText(QApplication::translate("mQWidget", "MTF csv", Q_NULLPTR));
         AA_SFR->setText(QApplication::translate("mQWidget", "AA SFR", Q_NULLPTR));
+        pushButton_Cpk->setText(QApplication::translate("mQWidget", "SFR_Cpk", Q_NULLPTR));
         label_9->setText(QApplication::translate("mQWidget", "supported by songye.guo@samsung.com", Q_NULLPTR));
     } // retranslateUi
 
