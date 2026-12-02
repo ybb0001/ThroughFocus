@@ -77,7 +77,7 @@ typedef struct {
 	double sfr_AVG[64] = { 0 };
 }TD;
 
-TD TF_Data[65];
+TD TF_Data[65], nLast_Data;
 
 typedef struct {
 	int min[3] = { 0 };
@@ -165,15 +165,21 @@ int data_Parse(string line) {
 	TF_Data[step].step = step;
 	int f = 0, k = Skip_Data;
 
-	s = "0000000000000000000";
+	s = "0000000000000000000000000000000";
+
 	while (i < len) {
 		d = 0;
+		string s2;
 		while (i < len&&line[i] != '\t') {
 			if (line[i] == '(')
-				break;
+				break; 
+			s2+= line[i];
 			s[d++] = line[i++];
+
 		}
 		if (d > 9) {
+			s[d] = 0;
+			TF_Data[step].fuseID = s2;
 			d = 0;	i++;
 			while (i < len&&line[i] != '\t') {
 				if (line[i] == '(')
@@ -181,9 +187,9 @@ int data_Parse(string line) {
 				s[d++] = line[i++];
 			}
 		}
-		s[d] = '\0';
+		s[d] = 0;
 		int c = stoi(s);
-		if (!MTF&&c > 45) {
+		if (!MTF&&c > 45&& c<15950) {
 			TF_Data[step].code = stoi(s);
 			if (i > 50)
 				break;
@@ -200,7 +206,7 @@ int data_Parse(string line) {
 		if (MTF&&data_1 < 90)
 			data_1 /= 100;
 
-		if ((data_1 > 0.99|| data_1==0)&&i < 78)
+		if ((data_1 > 0.99|| data_1==0)&&i < 100)
 			continue;
 
 		//if (!MTF&&data_1 > 0.99)
@@ -273,6 +279,11 @@ int data_Parse(string line) {
 			b = i;
 	}
 	TF_Data[step].sfr_AVG[b] = (TF_Data[step].sfr_AVG[a] + TF_Data[step].sfr_AVG[b]) / 2;
+
+	if (nLast_Data.fuseID == TF_Data[step].fuseID) {
+		current_Step++;
+		return -10;
+	}
 	return 0;
 }
 
@@ -311,17 +322,43 @@ int TF_Data_Check(int mode) {
 			if (m > 1000)
 				return -3;
 		}
+#if 0
+		fin.seekg(-1, fin.cur);
+		while (fin.peek() != fin.widen('\n'))
+		{
+			fin.seekg(-1, fin.cur);
+			m++;
+			if (m > 1000)
+				return -3;
+		}
+		//// 走到这里表示跳过一行了，所以继续跳直到够100行
+		fin.seekg(1, fin.cur);
+		getline(fin, line);
+
+		if (line.length() < 100)continue;
+
+#endif
+
 		// 走到这里表示跳过一行了，所以继续跳直到够100行
 		fin.seekg(2, fin.cur);
 		getline(fin, line);
 
-		fin.seekg(-5 - m, fin.cur);
+		if (line.length() < 100) {
+			continue;
+		}
+
 		if (line.length() < 100) {
 			int back = -1 * line.length();
 			fin.seekg(back, fin.cur);
-
 			continue;
 		}
+		//int back = -1 * line.length();
+		//fin.seekg(back, fin.cur);
+		//fin.seekg(-5 - m, fin.cur);
+
+		int back = -1 * line.length();
+		fin.seekg(back-5, fin.cur);
+
 		ret = data_Parse(line);
 
 		if (ret != 0) {
@@ -335,7 +372,10 @@ int TF_Data_Check(int mode) {
 					if (m > 1000)
 						return -3;
 				}
+			}
 
+			if (ret == -10) {	
+				continue;	
 			}
 			return ret;
 		}
@@ -514,7 +554,7 @@ void OK_Range() {
 			min_OK_Code = Field_Data[i].max_Code;
 	}
 
-	TF_Check_Result << TF_Data[TF_step - 1].time << "	";
+	TF_Check_Result << TF_Data[TF_step - 1].time << "	" << TF_Data[TF_step - 1].fuseID << "	";
 
 	int range = min_OK_Code - max_OK_Code;
 	if (range == 0) range = abs(TF_Data[0].code - TF_Data[1].code) / 2;
@@ -578,10 +618,9 @@ void OK_Range() {
 			else
 				fout << "S/T Seperate Max ";
 			fout << field << " =";
-			fout << max << endl;
+			fout << max << endl ;
 			TF_Check_Result << max << "	";
 		}
-
 }
 
 void Max_OK_Range_Adjust() {
@@ -1003,12 +1042,9 @@ void Max_OK_Range_Adjust() {
 		return;
 	}
 
-	fout << "7F Tilt_X: " << best_x * 7 << " ,Tilt_Y: " << best_y * 7 << endl;
-	fout << "8F Tilt_X: " << best_x * 8 << " ,Tilt_Y: " << best_y * 8 << endl;
-
 	float range = min_of_max_Code - max_of_min_Code;
 
-	if (range < 0)range = 0;
+	if (range < 0|| range>33000)range = 0;
 	else range += abs(TF_Data[0].code- TF_Data[1].code)/2;
 
 	if (range < OK_Range_Spec) {
@@ -1016,6 +1052,7 @@ void Max_OK_Range_Adjust() {
 	}
 
 	fout << "Adjust Max OK Range = ";
+
 	if (range > 0) {
 		fout << max_of_min_Code;
 		fout << " ~ ";
@@ -1024,6 +1061,9 @@ void Max_OK_Range_Adjust() {
 	fout << range << endl;
 
 	TF_Check_Result << range << "	";
+
+	fout << "7F Tilt_X: " << best_x * 7 << " ,Tilt_Y: " << best_y * 7 << endl;
+	fout << "8F Tilt_X: " << best_x * 8 << " ,Tilt_Y: " << best_y * 8 << endl;
 
 	for (int j = 2; j < 10; j++)
 		if (PD_Data[j].cnt>1) {
@@ -1314,7 +1354,7 @@ void OK_Range_Adjust(int f) {
 	TF_Check_Result << TF_Data[TF_step - 1].time << "	";
 
 	fout << f;
-	if (min_of_max_Code < max_of_min_Code) {
+	if (min_of_max_Code < max_of_min_Code|| min_of_max_Code>33000) {
 		OK[f] = 0;
 		fout << "Field Adjust OK Range = 0\n";
 		TF_Check_Result << 0 << "	";
@@ -1765,8 +1805,10 @@ int upload(int mode) {
 	last_Time = "";
 
 	current_Step = TF_step - 1;
-	int ret = 0;
+	int ret = 0, mid_step = TF_step/2;
 	ret = TF_Data_Check(mode);
+
+	nLast_Data = TF_Data[mid_step];
 
 	if (ret != 0) {
 		OK[0] = ret;
@@ -1941,6 +1983,8 @@ int upload(int mode) {
 			PS_PD_check(7);
 		if (F8&&PD_Data[8].cnt > 0)
 			PS_PD_check(8);
+
+		fout << endl;
 
 		if (F3&&PD_Data[3].cnt > 0)
 			OK_Range_Adjust(3);
